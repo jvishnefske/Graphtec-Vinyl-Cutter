@@ -57,6 +57,7 @@ jobs:
           esac
           case "$secs" in
             ''|*[!0-9]*) echo "seconds must be a positive integer" >&2; exit 1 ;;
+            *) ;;
           esac
           mkdir -p "fuzz/work/$TARGET" fuzz/artifacts
           python "fuzz/fuzz_$TARGET.py" \
