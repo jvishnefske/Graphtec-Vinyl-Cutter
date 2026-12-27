@@ -2,7 +2,41 @@ from pathlib import Path
 import sys
 
 
+def split_pen_down(command):
+    """Split a pen-down command with several points into one PD per x,y pair.
+
+    "PD1,2,3,4" becomes ["PD1,2", "PD3,4"]; a PD with at most one point is
+    kept as it is. Spaces around coordinates are dropped. An odd number of
+    coordinates is not valid HPGL.
+    """
+    coordinates = [c.strip() for c in command[2:].split(',')]
+    if len(coordinates) <= 2:
+        return [command]
+    if len(coordinates) % 2:
+        raise ValueError(f"PD needs x,y pairs: {command!r}")
+    return [
+        f"PD{coordinates[i]},{coordinates[i + 1]}"
+        for i in range(0, len(coordinates), 2)
+    ]
+
+
+def convert_hpgl(content):
+    """HPGL text with every multi-point PD split into single-point PDs.
+
+    Commands are separated by ";"; surrounding whitespace and empty commands
+    are dropped, and every command in the result ends with ";".
+    """
+    new_content = ""
+    for command in content.split(';'):
+        command = command.strip()
+        if command:
+            parts = split_pen_down(command) if command[0:2] == 'PD' else [command]
+            new_content += ';'.join(parts) + ';'
+    return new_content
+
+
 def convert(file):
+    """Write <name>_converted<suffix> next to file, which must be in the working directory."""
     base_dir = Path.cwd().resolve()
     input_path = (base_dir / file).resolve()
     if not input_path.is_relative_to(base_dir):
@@ -11,31 +45,7 @@ def convert(file):
     with open(input_path, 'r', encoding='utf-8') as in_file:
         content = in_file.read()
     print(content)
-    commands = content.split(';')
-    print(commands)
-    new_content = ""
-    for command in commands:
-        command = command.strip()
-        if len(command) > 0:
-            if command[0:2] == 'PD':
-                print(command)
-                split_command = command.split(',')
-                if len(split_command) > 2:
-                    print(split_command)
-                    new_split_command = []
-                    for i, c in enumerate(split_command):
-                        if i == 0:
-                            c = c[2:]
-                        if not i % 2:
-                            new_split_command.append(command[0:2] + c + ',' + split_command[i + 1])
-
-                    print(new_split_command)
-                    new_content += ';'.join(new_split_command) + ';'
-                else:
-                    new_content += command + ';'
-            else:
-                new_content += command + ';'
-
+    new_content = convert_hpgl(content)
     print(new_content)
 
     output_path = input_path.with_name(
@@ -46,6 +56,7 @@ def convert(file):
 
     with open(output_path, 'w', encoding='utf-8') as modified_file:
         modified_file.write(new_content)
+    return output_path
 
 
 if __name__ == "__main__":
